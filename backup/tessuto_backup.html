@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloth Engine // v9</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #050505;
+            --panel-bg: #0a0a0a;
+            --border-color: #444;
+            --text-main: #fff;
+            --text-dim: #999;
+            --accent: #fff;
+            --accent-active: #ff3333;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Roboto Mono', monospace;
+            color: var(--text-main);
+            font-size: 11px;
+            letter-spacing: -0.5px;
+        }
+
+        canvas {
+            display: block;
+            cursor: none;
+            /* Cursore custom gestito via JS */
+        }
+
+        /* --- UI PANEL --- */
+        #ui-panel {
+            position: absolute;
+            top: 24px;
+            left: 24px;
+            width: 260px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            padding: 0;
+            user-select: none;
+            pointer-events: auto;
+            max-height: calc(100vh - 48px);
+            overflow-y: auto;
+            /* Scrollbar invisibile per minimalismo */
+            scrollbar-width: none;
+        }
+
+        #ui-panel::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* HEADER */
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 12px;
+            font-weight: 500;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background-color: #0f0;
+            border-radius: 50%;
+            box-shadow: 0 0 5px #0f0;
+        }
+
+        /* CONTENT */
+        .panel-content {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .section-title {
+            font-size: 9px;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #2a2a2a;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+        }
+
+        /* CONTROLS */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            text-transform: uppercase;
+            color: #ddd;
+        }
+
+        .value-display {
+            color: var(--accent);
+            font-weight: 400;
+        }
+
+        /* CUSTOM SLIDERS (Minimal Technical) */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 14px;
+            /* Area cliccabile */
+            background: transparent;
+            cursor: pointer;
+        }
+
+        /* Track (Linea) */
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 1px;
+            background: #333;
+            border: none;
+        }
+
+        /* Thumb (Quadrato) */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 10px;
+            width: 10px;
+            background: #000;
+            border: 1px solid var(--accent);
+            margin-top: -5px;
+            /* Centra sulla linea */
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: var(--accent);
+        }
+
+        input[type="range"]:active::-webkit-slider-thumb {
+            transform: scale(1.2);
+        }
+
+        /* BUTTONS & FILE INPUT */
+        .action-btn,
+        .file-upload-btn {
+            display: block;
+            width: 100%;
+            padding: 12px 0;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            text-align: center;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 10px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .action-btn:hover,
+        .file-upload-btn:hover {
+            background: var(--accent);
+            color: #000;
+            border-color: var(--accent);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* FOOTER INFO */
+        .footer-info {
+            margin-top: 10px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 9px;
+            color: var(--text-dim);
+        }
+
+        .key-bind {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .key-bind span {
+            color: var(--accent);
+        }
+
+        /* MOBILE RESPONSIVE */
+        @media (max-width: 768px) {
+            #ui-panel {
+                top: auto;
+                bottom: 12px;
+                left: 12px;
+                right: 12px;
+                width: auto;
+                max-height: 50vh;
+                border: 1px solid var(--border-color);
+                border-radius: 2px;
+            }
+
+            .panel-header {
+                padding: 10px 12px;
+                border-radius: 8px 8px 0 0;
+            }
+
+            /* Hide header on mobile */
+            @media (max-width: 768px) {
+                .panel-header {
+                    display: none;
+                }
+            }
+
+            h1 {
+                font-size: 10px;
+            }
+
+            .panel-content {
+                padding: 12px;
+                gap: 10px;
+            }
+
+            /* Sections as 2-column grid */
+            .panel-content>div {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px 12px;
+            }
+
+            .panel-content>div .section-title {
+                grid-column: 1 / -1;
+                font-size: 8px;
+                margin-bottom: 0;
+                padding-bottom: 4px;
+            }
+
+            .control-group {
+                gap: 4px;
+                margin-top: 0 !important;
+            }
+
+            label {
+                font-size: 8px;
+            }
+
+            /* Buttons inline */
+            .mobile-buttons {
+                display: flex;
+                gap: 8px;
+                grid-column: 1 / -1;
+            }
+
+            .mobile-buttons .action-btn {
+                flex: 1;
+                padding: 8px 0;
+                font-size: 8px;
+            }
+
+            /* File upload same height as action buttons */
+            .file-upload-btn {
+                grid-column: 1 / -1;
+                padding: 8px 0;
+                font-size: 8px;
+            }
+
+            /* Footer compact */
+            .footer-info {
+                grid-column: 1 / -1;
+                font-size: 8px;
+                gap: 8px;
+                margin-top: 4px;
+                padding-top: 8px;
+            }
+
+            .mobile-hide {
+                display: none !important;
+            }
+
+            .desktop-only {
+                display: none !important;
+            }
+
+            .mobile-only {
+                display: flex !important;
+            }
+        }
+
+        /* Touch hints - floating on screen */
+        .touch-hint {
+            display: none;
+            position: fixed;
+            top: 16px;
+            padding: 8px 0;
+            font-size: 9px;
+            color: var(--text-dim);
+            z-index: 100;
+        }
+
+        .touch-hint span {
+            color: var(--accent);
+            display: block;
+            margin-top: 2px;
+        }
+
+        .touch-hint-left {
+            left: 16px;
+        }
+
+        .touch-hint-right {
+            right: 16px;
+            text-align: right;
+        }
+
+        @media (max-width: 768px) {
+            .touch-hint {
+                display: block;
+            }
+        }
+
+        /* Mobile title (centered between hints) */
+        .mobile-title {
+            display: none;
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 0;
+            font-size: 9px;
+            color: var(--text-dim);
+            z-index: 100;
+            letter-spacing: 0;
+        }
+
+        @media (max-width: 768px) {
+            .mobile-title {
+                display: block;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="ui-panel">
+        <div class="panel-header">
+            <h1>Phys_Engine_v9</h1>
+            <div class="status-dot"></div>
+        </div>
+
+        <div class="panel-content">
+
+            <label for="imgUpload" class="file-upload-btn">
+                [ LOAD IMAGE ]
+            </label>
+            <input type="file" id="imgUpload" accept="image/*">
+
+            <div class="mobile-hide">
+                <div class="section-title">01 / GEOMETRY</div>
+
+                <div class="control-group">
+                    <label>Width <span id="val-width" class="value-display">400</span></label>
+                    <input type="range" id="clothWidth" min="200" max="800" step="10" value="400">
+                </div>
+
+                <div class="control-group" style="margin-top:10px;">
+                    <label>Mesh Density <span id="val-density" class="value-display">25</span></label>
+                    <input type="range" id="resolution" min="10" max="60" step="1" value="25">
+                </div>
+            </div>
+
+            <div>
+                <div class="section-title">02 / DYNAMICS</div>
+
+                <div class="control-group">
+                    <label>Gravity <span id="val-gravity" class="value-display">500</span></label>
+                    <input type="range" id="gravity" min="-200" max="1500" value="500">
+                </div>
+
+                <div class="control-group" style="margin-top:10px;">
+                    <label>Hover <span id="val-hover" class="value-display">50</span></label>
+                    <input type="range" id="hoverStrength" min="0" max="200" value="50">
+                </div>
+            </div>
+
+            <div class="control-group mobile-hide" style="margin-top:10px;">
+                <label>Constraint Stiffness <span id="val-iterations" class="value-display">4</span></label>
+                <input type="range" id="iterations" min="1" max="20" value="4">
+            </div>
+
+            <div class="mobile-buttons">
+                <button class="action-btn" onclick="resetCloth()">:: REGEN ::</button>
+                <button class="action-btn" onclick="exportPNG()">:: EXPORT ::</button>
+            </div>
+
+            <div class="footer-info desktop-only" id="footer-info">
+                <div class="key-bind">
+                    MOUSE L
+                    <span>CUT / BLADE</span>
+                </div>
+                <div class="key-bind" style="text-align: right;">
+                    MOUSE R
+                    <span>DRAG / HOLD</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Hints (floating) -->
+    <div class="touch-hint touch-hint-left">
+        1 FINGER
+        <span>CUT</span>
+    </div>
+    <div class="mobile-title">PHYS_ENGINE_V9</div>
+    <div class="touch-hint touch-hint-right">
+        2 FINGERS
+        <span>DRAG</span>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        // --- CORE ENGINE ---
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const config = {
+            gravity: 500,
+            friction: 0.99,
+            iterations: 4,
+            clothWidth: 400,
+            resolution: 25,
+            mouseInteractionRadius: 30,
+            hoverForce: 30,
+            tearStrength: 60
+        };
+
+        // State
+        let points = [];
+        let constraints = [];
+        let trail = [];
+        let width, height;
+        let mouse = { x: -100, y: -100, px: -100, py: -100, down: false, button: 0 };
+        let clothImage = null;
+
+        // Grab System
+        let grabbedPoints = [];  // [{point, offsetX, offsetY}]
+        let isGrabbing = false;
+        let frameCount = 0;  // For frame skipping on mobile
+
+        // --- PHYSICS CLASSES ---
+
+        class Point {
+            constructor(x, y, u, v, pinned = false) {
+                this.x = x; this.y = y;
+                this.oldx = x; this.oldy = y;
+                this.pinned = pinned;
+                this.u = u; this.v = v;
+            }
+
+            update(dt) {
+                if (this.pinned) return;
+                let vx = (this.x - this.oldx) * config.friction;
+                let vy = (this.y - this.oldy) * config.friction;
+                this.oldx = this.x; this.oldy = this.y;
+                this.x += vx; this.y += vy;
+                this.y += config.gravity * dt * dt;
+                if (this.y >= height) { this.y = height; this.oldy = this.y + (vy * 0.2); }
+            }
+        }
+
+        class Constraint {
+            constructor(p1, p2) {
+                this.p1 = p1; this.p2 = p2;
+                this.length = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+                this.active = true;
+            }
+
+            resolve() {
+                if (!this.active) return;
+                let dx = this.p1.x - this.p2.x;
+                let dy = this.p1.y - this.p2.y;
+                let dist = Math.hypot(dx, dy);
+
+                if (dist < 0.001) return;
+
+                // Safety Break
+                if (dist > this.length * 6) { this.active = false; return; }
+
+                // Tear Logic (Only on Drag/Right Click)
+                if (mouse.down && mouse.button === 2) {
+                    const stretchLimit = this.length * (config.tearStrength / 10);
+                    if (dist > stretchLimit) {
+                        this.active = false;
+                        if (trail.length > 0) trail[trail.length - 1].isCutting = true;
+                        return;
+                    }
+                }
+
+                let diff = (this.length - dist) / dist;
+                let correction = diff * 0.5;
+                let offsetX = dx * correction;
+                let offsetY = dy * correction;
+
+                if (!this.p1.pinned) { this.p1.x += offsetX; this.p1.y += offsetY; }
+                if (!this.p2.pinned) { this.p2.x -= offsetX; this.p2.y -= offsetY; }
+            }
+
+            draw() {
+                if (!this.active) return;
+                ctx.moveTo(this.p1.x, this.p1.y);
+                ctx.lineTo(this.p2.x, this.p2.y);
+            }
+        }
+
+        // --- INIT & LOGIC ---
+
+        function init() { resize(); createCloth(); loop(); }
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+
+        document.getElementById('imgUpload').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (event) {
+                const img = new Image();
+                img.onload = function () {
+                    // Resize large images for performance
+                    const MAX_SIZE = 600;
+                    if (img.width > MAX_SIZE || img.height > MAX_SIZE) {
+                        const canvas = document.createElement('canvas');
+                        const scale = MAX_SIZE / Math.max(img.width, img.height);
+                        canvas.width = img.width * scale;
+                        canvas.height = img.height * scale;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        const resizedImg = new Image();
+                        resizedImg.onload = function () {
+                            clothImage = resizedImg;
+                            // Lower resolution on mobile when image loaded
+                            if (isMobile) {
+                                config.resolution = 12;
+                            }
+                            createCloth();
+                        };
+                        resizedImg.src = canvas.toDataURL('image/jpeg', 0.8);
+                    } else {
+                        clothImage = img;
+                        // Lower resolution on mobile when image loaded
+                        if (isMobile) {
+                            config.resolution = 24;
+                        }
+                        createCloth();
+                    }
+                }
+                img.src = event.target.result;
+            }
+            reader.readAsDataURL(file);
+        });
+
+        function createCloth() {
+            points = []; constraints = [];
+            let clothHeight = config.clothWidth;
+            if (clothImage) {
+                const aspectRatio = clothImage.height / clothImage.width;
+                clothHeight = config.clothWidth * aspectRatio;
+            }
+            const spacingX = config.clothWidth / config.resolution;
+            const spacingY = clothHeight / config.resolution;
+            const startX = (width - config.clothWidth) / 2;
+            const startY = 90;
+            const cols = config.resolution;
+            const rows = config.resolution;
+
+            for (let y = 0; y <= rows; y++) {
+                for (let x = 0; x <= cols; x++) {
+                    const pinFrequency = Math.ceil(cols / 6);
+                    const pinned = (y === 0) && (x % pinFrequency === 0 || x === cols);
+                    const u = x / cols; const v = y / rows;
+                    points.push(new Point(startX + x * spacingX, startY + y * spacingY, u, v, pinned));
+                }
+            }
+
+            const pointCols = cols + 1;
+            for (let y = 0; y <= rows; y++) {
+                for (let x = 0; x <= cols; x++) {
+                    let i = y * pointCols + x;
+                    if (x < cols) constraints.push(new Constraint(points[i], points[i + 1]));
+                    if (y < rows) constraints.push(new Constraint(points[i], points[i + pointCols]));
+                }
+            }
+        }
+
+        function handleInteraction() {
+            // Left Click (0) -> CUT
+            if (mouse.down && mouse.button === 0) {
+                const CUT_RADIUS = 15;
+                for (let c of constraints) {
+                    if (!c.active) continue;
+                    let d1 = Math.hypot(c.p1.x - mouse.x, c.p1.y - mouse.y);
+                    let d2 = Math.hypot(c.p2.x - mouse.x, c.p2.y - mouse.y);
+                    if (d1 < CUT_RADIUS || d2 < CUT_RADIUS) c.active = false;
+                }
+            }
+
+            // Right Click (2) -> GRAB or HOVER
+            if (isGrabbing) {
+                // Update grabbed points to follow cursor
+                for (let g of grabbedPoints) {
+                    g.point.x = mouse.x + g.offsetX;
+                    g.point.y = mouse.y + g.offsetY;
+                    // Reset velocity so physics doesn't fight
+                    g.point.oldx = g.point.x;
+                    g.point.oldy = g.point.y;
+                }
+            } else if (config.hoverForce > 0 && (!isMobile || mouse.down)) {
+                // Hover repulsion (desktop always, mobile only when touching)
+                const radiusSq = config.mouseInteractionRadius * config.mouseInteractionRadius;
+                for (let p of points) {
+                    if (p.pinned) continue;
+                    let dx = mouse.x - p.x;
+                    let dy = mouse.y - p.y;
+                    let distSq = dx * dx + dy * dy;
+                    if (distSq < radiusSq && distSq > 1) {
+                        let dist = Math.sqrt(distSq);
+                        let forceFactor = (config.mouseInteractionRadius - dist) / config.mouseInteractionRadius;
+                        let repX = (dx / dist) * forceFactor * (config.hoverForce * 0.2);
+                        let repY = (dy / dist) * forceFactor * (config.hoverForce * 0.2);
+                        p.x -= repX;
+                        p.y -= repY;
+                    }
+                }
+            }
+        }
+
+        // --- GRAB SYSTEM ---
+        function startGrab() {
+            grabbedPoints = [];
+            const grabRadius = config.mouseInteractionRadius;
+            const radiusSq = grabRadius * grabRadius;
+
+            for (let p of points) {
+                if (p.pinned) continue;
+                let dx = p.x - mouse.x;
+                let dy = p.y - mouse.y;
+                let distSq = dx * dx + dy * dy;
+
+                if (distSq < radiusSq) {
+                    // Save point with its offset from cursor
+                    grabbedPoints.push({
+                        point: p,
+                        offsetX: dx,
+                        offsetY: dy
+                    });
+                }
+            }
+
+            if (grabbedPoints.length > 0) {
+                isGrabbing = true;
+            }
+        }
+
+        function endGrab() {
+            // Give grabbed points some momentum based on mouse movement
+            for (let g of grabbedPoints) {
+                let velX = (mouse.x - mouse.px) * 0.5;
+                let velY = (mouse.y - mouse.py) * 0.5;
+                g.point.oldx = g.point.x - velX;
+                g.point.oldy = g.point.y - velY;
+            }
+            grabbedPoints = [];
+            isGrabbing = false;
+        }
+
+        function updateTrail() {
+            const isCutting = (mouse.down && mouse.button === 0);
+            trail.push({ x: mouse.x, y: mouse.y, age: 1.0, isCutting: isCutting });
+            for (let i = trail.length - 1; i >= 0; i--) {
+                trail[i].age -= 0.08;
+                if (trail[i].age <= 0) trail.splice(i, 1);
+            }
+        }
+
+        function update() {
+            let dt = 1 / 60;
+            handleInteraction();
+            updateTrail();
+            for (let i = 0; i < points.length; i++) points[i].update(dt);
+            for (let k = 0; k < config.iterations; k++) {
+                for (let i = 0; i < constraints.length; i++) constraints[i].resolve();
+            }
+        }
+
+        // --- RENDER ---
+        function isTriangleValid(p1, p2, p3, threshold) {
+            const d1 = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+            const d2 = Math.hypot(p2.x - p3.x, p2.y - p3.y);
+            const d3 = Math.hypot(p3.x - p1.x, p3.y - p1.y);
+            return (d1 < threshold && d2 < threshold && d3 < threshold);
+        }
+
+        function drawTexturedTriangle(img, p0, p1, p2) {
+            const cx = (p0.x + p1.x + p2.x) / 3;
+            const cy = (p0.y + p1.y + p2.y) / 3;
+            const s = 1.05;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx + (p0.x - cx) * s, cy + (p0.y - cy) * s);
+            ctx.lineTo(cx + (p1.x - cx) * s, cy + (p1.y - cy) * s);
+            ctx.lineTo(cx + (p2.x - cx) * s, cy + (p2.y - cy) * s);
+            ctx.closePath();
+            ctx.clip();
+
+            const u0 = p0.u * img.width, v0 = p0.v * img.height;
+            const u1 = p1.u * img.width, v1 = p1.v * img.height;
+            const u2 = p2.u * img.width, v2 = p2.v * img.height;
+            const x0 = p0.x, y0 = p0.y; const x1 = p1.x, y1 = p1.y; const x2 = p2.x, y2 = p2.y;
+            const deltaU0 = u1 - u0, deltaV0 = v1 - v0;
+            const deltaU1 = u2 - u0, deltaV1 = v2 - v0;
+            const deltaX0 = x1 - x0, deltaY0 = y1 - y0;
+            const deltaX1 = x2 - x0, deltaY1 = y2 - y0;
+            const det = deltaU0 * deltaV1 - deltaU1 * deltaV0;
+
+            if (Math.abs(det) > 0.0001) {
+                const a = (deltaV1 * deltaX0 - deltaV0 * deltaX1) / det;
+                const b = (deltaV1 * deltaY0 - deltaV0 * deltaY1) / det;
+                const c = (deltaU0 * deltaX1 - deltaU1 * deltaX0) / det;
+                const d = (deltaU0 * deltaY1 - deltaU1 * deltaY0) / det;
+                const e = x0 - a * u0 - c * v0;
+                const f = y0 - b * u0 - d * v0;
+                ctx.transform(a, b, c, d, e, f);
+                ctx.drawImage(img, 0, 0);
+            }
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, width, height);
+            frameCount++;
+
+            // Draw Cloth
+            if (clothImage) {
+                const cols = config.resolution;
+                const rows = config.resolution;
+                const pointCols = cols + 1;
+                const tearLimit = (config.clothWidth / config.resolution) * 3.5;
+                for (let y = 0; y < rows; y++) {
+                    for (let x = 0; x < cols; x++) {
+                        const i = y * pointCols + x;
+                        const p1 = points[i]; const p2 = points[i + 1];
+                        const p3 = points[i + pointCols + 1]; const p4 = points[i + pointCols];
+                        if (isTriangleValid(p1, p2, p4, tearLimit)) drawTexturedTriangle(clothImage, p1, p2, p4);
+                        if (isTriangleValid(p2, p3, p4, tearLimit)) drawTexturedTriangle(clothImage, p2, p3, p4);
+                    }
+                }
+            } else {
+                ctx.beginPath();
+                const spacing = config.clothWidth / config.resolution;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 1;
+                for (let c of constraints) c.draw();
+                ctx.stroke();
+            }
+
+            // Draw Trail
+            if (trail.length > 1) {
+                ctx.lineCap = 'square'; // Square caps for Roboto style
+                ctx.lineJoin = 'miter';
+                for (let i = 0; i < trail.length - 1; i++) {
+                    const p1 = trail[i]; const p2 = trail[i + 1];
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+                    // Colori: Rosso per taglio, Grigio/Bianco per movimento
+                    const r = p1.isCutting ? 255 : 200;
+                    const g = p1.isCutting ? 50 : 200;
+                    const b = p1.isCutting ? 50 : 200;
+                    ctx.lineWidth = p1.age * 6;
+                    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${p1.age})`;
+                    ctx.stroke();
+                }
+            }
+
+            // Custom Cursor (Circle)
+            ctx.beginPath();
+            ctx.arc(mouse.x, mouse.y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+
+            // Interaction Radius Circle
+            if (mouse.down || Math.abs(mouse.x - mouse.px) > 1) {
+                ctx.beginPath();
+                ctx.arc(mouse.x, mouse.y, config.mouseInteractionRadius, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+                ctx.setLineDash([2, 4]); // Dotted line for tech look
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Blade Indicator (Left Click)
+                if (mouse.down && mouse.button === 0) {
+                    ctx.beginPath();
+                    ctx.arc(mouse.x, mouse.y, 15, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#ff3333';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // --- EXPORT PNG ---
+        function exportPNG() {
+            // Create temporary canvas
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            const tempCtx = tempCanvas.getContext('2d');
+
+            // Keep transparent background (don't fill)
+
+            // Draw cloth only
+            if (clothImage) {
+                const cols = config.resolution; const rows = config.resolution;
+                const pointCols = cols + 1;
+                const tearLimit = (config.clothWidth / config.resolution) * 3.5;
+                for (let y = 0; y < rows; y++) {
+                    for (let x = 0; x < cols; x++) {
+                        const i = y * pointCols + x;
+                        const p1 = points[i]; const p2 = points[i + 1];
+                        const p3 = points[i + pointCols + 1]; const p4 = points[i + pointCols];
+                        if (isTriangleValid(p1, p2, p4, tearLimit)) drawTexturedTriangleToCtx(tempCtx, clothImage, p1, p2, p4);
+                        if (isTriangleValid(p2, p3, p4, tearLimit)) drawTexturedTriangleToCtx(tempCtx, clothImage, p2, p3, p4);
+                    }
+                }
+            } else {
+                tempCtx.beginPath();
+                tempCtx.strokeStyle = 'rgba(255, 255, 255, 1)';
+                tempCtx.lineWidth = 1;
+                for (let c of constraints) {
+                    if (!c.active) continue;
+                    tempCtx.moveTo(c.p1.x, c.p1.y);
+                    tempCtx.lineTo(c.p2.x, c.p2.y);
+                }
+                tempCtx.stroke();
+            }
+
+            // Download
+            const link = document.createElement('a');
+            link.download = 'cloth_export.png';
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function drawTexturedTriangleToCtx(ctx, img, p0, p1, p2) {
+            const cx = (p0.x + p1.x + p2.x) / 3;
+            const cy = (p0.y + p1.y + p2.y) / 3;
+            const s = 1.05;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx + (p0.x - cx) * s, cy + (p0.y - cy) * s);
+            ctx.lineTo(cx + (p1.x - cx) * s, cy + (p1.y - cy) * s);
+            ctx.lineTo(cx + (p2.x - cx) * s, cy + (p2.y - cy) * s);
+            ctx.closePath();
+            ctx.clip();
+            const u0 = p0.u * img.width, v0 = p0.v * img.height;
+            const u1 = p1.u * img.width, v1 = p1.v * img.height;
+            const u2 = p2.u * img.width, v2 = p2.v * img.height;
+            const x0 = p0.x, y0 = p0.y; const x1 = p1.x, y1 = p1.y; const x2 = p2.x, y2 = p2.y;
+            const deltaU0 = u1 - u0, deltaV0 = v1 - v0;
+            const deltaU1 = u2 - u0, deltaV1 = v2 - v0;
+            const deltaX0 = x1 - x0, deltaY0 = y1 - y0;
+            const deltaX1 = x2 - x0, deltaY1 = y2 - y0;
+            const det = deltaU0 * deltaV1 - deltaU1 * deltaV0;
+            if (Math.abs(det) > 0.0001) {
+                const a = (deltaV1 * deltaX0 - deltaV0 * deltaX1) / det;
+                const b = (deltaV1 * deltaY0 - deltaV0 * deltaY1) / det;
+                const c = (deltaU0 * deltaX1 - deltaU1 * deltaX0) / det;
+                const d = (deltaU0 * deltaY1 - deltaU1 * deltaY0) / det;
+                const e = x0 - a * u0 - c * v0;
+                const f = y0 - b * u0 - d * v0;
+                ctx.transform(a, b, c, d, e, f);
+                ctx.drawImage(img, 0, 0);
+            }
+            ctx.restore();
+        }
+
+        function loop() { update(); draw(); requestAnimationFrame(loop); }
+
+        function bind(elem, key, needsRebuild = false) {
+            if (!elem) return;
+            elem.addEventListener('input', (e) => {
+                config[key] = parseFloat(e.target.value);
+                let labelId = 'val-' + (key === 'clothWidth' ? 'width' :
+                    key === 'mouseInteractionRadius' ? 'radius' :
+                        key === 'resolution' ? 'density' :
+                            key === 'tearStrength' ? 'tear' :
+                                key === 'hoverForce' ? 'hover' :
+                                    key === 'iterations' ? 'iterations' : key);
+                let display = document.getElementById(labelId);
+                if (display) display.innerText = config[key];
+                if (needsRebuild) createCloth();
+            });
+        }
+
+        bind(document.getElementById('gravity'), 'gravity');
+        bind(document.getElementById('hoverStrength'), 'hoverForce');
+        bind(document.getElementById('mouseRadius'), 'mouseInteractionRadius');
+        bind(document.getElementById('tearStrength'), 'tearStrength');
+        bind(document.getElementById('resolution'), 'resolution', true);
+        bind(document.getElementById('clothWidth'), 'clothWidth', true);
+        bind(document.getElementById('iterations'), 'iterations');
+
+        window.resetCloth = createCloth;
+        window.addEventListener('resize', () => { resize(); createCloth(); });
+
+        // Mouse Events
+        canvas.addEventListener('mousedown', e => {
+            mouse.down = true;
+            mouse.button = e.button;
+            updateMouse(e);
+            if (e.button === 2) startGrab();  // Right click = grab
+        });
+        canvas.addEventListener('mousemove', updateMouse);
+        canvas.addEventListener('mouseup', () => {
+            if (mouse.button === 2) endGrab();  // Release grab
+            mouse.down = false;
+        });
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        function updateMouse(e) {
+            const rect = canvas.getBoundingClientRect();
+            mouse.px = mouse.x; mouse.py = mouse.y;
+            mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top;
+        }
+
+        // --- MOBILE / TOUCH SUPPORT ---
+        const isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        let touchCount = 0;
+
+        if (isMobile) {
+            // Mobile defaults
+            config.mouseInteractionRadius = 30;
+            config.clothWidth = 280;
+            config.resolution = 30;
+            document.getElementById('clothWidth').value = 280;
+            document.getElementById('val-width').innerText = 280;
+            document.getElementById('resolution').value = 30;
+            document.getElementById('val-density').innerText = 30;
+        }
+
+        // Touch Events
+        canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+        canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+        canvas.addEventListener('touchend', handleTouchEnd);
+        canvas.addEventListener('touchcancel', handleTouchEnd);
+
+        function handleTouchStart(e) {
+            e.preventDefault();
+            touchCount = e.touches.length;
+            updateTouchPosition(e);
+            mouse.down = true;
+            // 1 finger = cut (button 0), 2+ fingers = drag (button 2)
+            mouse.button = touchCount >= 2 ? 2 : 0;
+            if (touchCount >= 2) startGrab();  // Start grab on 2 fingers
+        }
+
+        function handleTouchMove(e) {
+            e.preventDefault();
+            touchCount = e.touches.length;
+            updateTouchPosition(e);
+            // Update mode dynamically: 1 finger = cut, 2+ = drag
+            mouse.button = touchCount >= 2 ? 2 : 0;
+        }
+
+        function handleTouchEnd(e) {
+            if (e.touches.length === 0) {
+                endGrab();  // Release grab
+                mouse.down = false;
+                touchCount = 0;
+            } else {
+                // Check if we went from 2+ to 1 finger
+                if (touchCount >= 2 && e.touches.length < 2) {
+                    endGrab();  // End grab when dropping to 1 finger
+                }
+                touchCount = e.touches.length;
+                updateTouchPosition(e);
+                mouse.button = touchCount >= 2 ? 2 : 0;
+            }
+        }
+
+        function updateTouchPosition(e) {
+            if (e.touches.length === 0) return;
+            const rect = canvas.getBoundingClientRect();
+            // Use first touch as position
+            const touch = e.touches[0];
+            mouse.px = mouse.x; mouse.py = mouse.y;
+            mouse.x = touch.clientX - rect.left;
+            mouse.y = touch.clientY - rect.top;
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
