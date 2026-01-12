@@ -33,9 +33,19 @@
         canvas {
             display: block;
             cursor: none;
-            position: relative;
-            z-index: 2;
+            position: absolute;
+            top: 0;
+            left: 0;
             /* Cursore custom gestito via JS */
+        }
+
+        #canvas {
+            z-index: 1;
+        }
+
+        #cursorCanvas {
+            z-index: 3;
+            pointer-events: none;
         }
 
         /* --- UI PANEL --- */
@@ -51,7 +61,7 @@
             pointer-events: auto;
             max-height: calc(100vh - 48px);
             overflow-y: auto;
-            z-index: 10;
+            z-index: 100;
             /* Scrollbar invisibile per minimalismo */
             scrollbar-width: none;
         }
@@ -443,11 +453,14 @@
     </div>
 
     <canvas id="canvas"></canvas>
+    <canvas id="cursorCanvas"></canvas>
 
     <script>
         // --- CORE ENGINE ---
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
+        const cursorCanvas = document.getElementById('cursorCanvas');
+        const cursorCtx = cursorCanvas.getContext('2d');
 
         const config = {
             gravity: 500,
@@ -508,7 +521,7 @@
             glCanvas.style.position = 'absolute';
             glCanvas.style.top = '0';
             glCanvas.style.left = '0';
-            glCanvas.style.zIndex = '1';
+            glCanvas.style.zIndex = '2';
             glCanvas.style.pointerEvents = 'none';
             document.body.appendChild(glCanvas);
 
@@ -717,6 +730,8 @@
         function resize() {
             width = canvas.width = window.innerWidth;
             height = canvas.height = window.innerHeight;
+            cursorCanvas.width = width;
+            cursorCanvas.height = height;
             resizeWebGL();
         }
 
@@ -973,46 +988,47 @@
                 ctx.stroke();
             }
 
-            // Draw Trail
+            // Draw Trail on cursor canvas
+            cursorCtx.clearRect(0, 0, width, height);
             if (trail.length > 1) {
-                ctx.lineCap = 'square'; // Square caps for Roboto style
-                ctx.lineJoin = 'miter';
+                cursorCtx.lineCap = 'square'; // Square caps for Roboto style
+                cursorCtx.lineJoin = 'miter';
                 for (let i = 0; i < trail.length - 1; i++) {
                     const p1 = trail[i]; const p2 = trail[i + 1];
-                    ctx.beginPath();
-                    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+                    cursorCtx.beginPath();
+                    cursorCtx.moveTo(p1.x, p1.y); cursorCtx.lineTo(p2.x, p2.y);
                     // Colori: Rosso per taglio, Grigio/Bianco per movimento
                     const r = p1.isCutting ? 255 : 200;
                     const g = p1.isCutting ? 50 : 200;
                     const b = p1.isCutting ? 50 : 200;
-                    ctx.lineWidth = p1.age * 6;
-                    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${p1.age})`;
-                    ctx.stroke();
+                    cursorCtx.lineWidth = p1.age * 6;
+                    cursorCtx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${p1.age})`;
+                    cursorCtx.stroke();
                 }
             }
 
             // Custom Cursor (Circle)
-            ctx.beginPath();
-            ctx.arc(mouse.x, mouse.y, 4, 0, Math.PI * 2);
-            ctx.fillStyle = '#fff';
-            ctx.fill();
+            cursorCtx.beginPath();
+            cursorCtx.arc(mouse.x, mouse.y, 4, 0, Math.PI * 2);
+            cursorCtx.fillStyle = '#fff';
+            cursorCtx.fill();
 
             // Interaction Radius Circle
             if (mouse.down || Math.abs(mouse.x - mouse.px) > 1) {
-                ctx.beginPath();
-                ctx.arc(mouse.x, mouse.y, config.mouseInteractionRadius, 0, Math.PI * 2);
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-                ctx.setLineDash([2, 4]); // Dotted line for tech look
-                ctx.stroke();
-                ctx.setLineDash([]);
+                cursorCtx.beginPath();
+                cursorCtx.arc(mouse.x, mouse.y, config.mouseInteractionRadius, 0, Math.PI * 2);
+                cursorCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+                cursorCtx.setLineDash([2, 4]); // Dotted line for tech look
+                cursorCtx.stroke();
+                cursorCtx.setLineDash([]);
 
                 // Blade Indicator (Left Click)
                 if (mouse.down && mouse.button === 0) {
-                    ctx.beginPath();
-                    ctx.arc(mouse.x, mouse.y, 15, 0, Math.PI * 2);
-                    ctx.strokeStyle = '#ff3333';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
+                    cursorCtx.beginPath();
+                    cursorCtx.arc(mouse.x, mouse.y, 15, 0, Math.PI * 2);
+                    cursorCtx.strokeStyle = '#ff3333';
+                    cursorCtx.lineWidth = 2;
+                    cursorCtx.stroke();
                 }
             }
         }
